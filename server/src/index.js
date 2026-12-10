@@ -19,7 +19,7 @@ function createApp() {
   const app = express();
   app.set('trust proxy', 'loopback');           // behind Nginx
   app.disable('x-powered-by');
-  app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+  app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false, crossOriginOpenerPolicy: false, hsts: false }));   // no HSTS while the certificate is self-signed
   app.use(compression());
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
@@ -36,8 +36,9 @@ function createApp() {
 
   // React app (built files). Nginx can serve these directly; Node serves them too so the app works without Nginx.
   if (fs.existsSync(config.clientDist)) {
-    app.use(express.static(config.clientDist, { index: false, maxAge: '7d', setHeaders: (res, p) => { if (p.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); } }));
-    app.get('*', (req, res) => res.sendFile(path.join(config.clientDist, 'index.html')));
+    app.use(express.static(config.clientDist, { index: false, maxAge: '7d' }));
+    app.use('/assets', (req, res) => res.status(404).set('Cache-Control', 'no-store').type('txt').send('Not found'));   // never answer a missing script with a page
+    app.get('*', (req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(config.clientDist, 'index.html'), { cacheControl: false }));
   }
 
   // errors -> JSON

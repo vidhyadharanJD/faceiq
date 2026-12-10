@@ -12,5 +12,24 @@
     try { var t = localStorage.getItem('fiq-theme'); if (t && t !== 'prowess') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
   </script>
 </head>
-<body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>
+<body><div id="root"><p style="font:18px -apple-system,sans-serif;text-align:center;padding:30vh 24px 0;color:#17365d">Loading FaceIQ…</p></div>
+<script>/* Old-style JavaScript on purpose: if the app cannot start, say why instead of leaving a white screen. */
+(function () {
+  var started = false, first = document.getElementById('root').firstElementChild;
+  function show(why) {
+    var r = document.getElementById('root');
+    if (started && r.childNodes.length) return;
+    if (!started && r.firstElementChild && r.firstElementChild !== first) { started = true; return; }
+    var d = document.createElement('div');
+    d.style.cssText = 'font:16px -apple-system,sans-serif;text-align:center;padding:20vh 24px 0;color:#17365d;overflow-wrap:anywhere';
+    d.innerHTML = '<h2>FaceIQ could not start</h2><p><button style="font-size:17px;padding:12px 24px">Try again</button></p><p>If this stays, send a photo of this screen:</p><p></p>';
+    d.getElementsByTagName('p')[2].textContent = why + ' | ' + navigator.userAgent;
+    d.getElementsByTagName('button')[0].onclick = function () { location.reload(); };
+    r.innerHTML = ''; r.appendChild(d); first = d;
+  }
+  window.addEventListener('error', function (e) { var t = e.target; setTimeout(function () { show(t && t.src ? 'File not loaded: ' + t.src : t && t.href ? 'Style not loaded: ' + t.href : (e.message || 'error') + ' ' + (e.filename || '') + ':' + (e.lineno || '')); }, 50); }, true);
+  window.addEventListener('unhandledrejection', function (e) { setTimeout(function () { show('Promise: ' + (e.reason && e.reason.message || e.reason)); }, 50); });
+  setTimeout(function () { if (document.getElementById('root').firstElementChild === first) show('Still not started after 12 seconds'); else started = true; }, 12000);
+})();
+</script><script type="module" src="/src/main.jsx"></script></body>
 </html>

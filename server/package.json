@@ -1,0 +1,27 @@
+{
+  "name": "faceiq-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FaceIQ API - ProwessIQ Information Systems",
+  "type": "commonjs",
+  "main": "src/index.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/index.js",
+    "ddl": "node scripts/gen-ddl.js",
+    "setup": "node scripts/setup.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.7.5",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "jpeg-js": "^0.4.4",
+    "jsonwebtoken": "^9.0.2",
+    "onnxruntime-web": "1.31.1",
+    "oracledb": "^6.7.0"
+  },
+  "optionalDependencies": { "onnxruntime-node": "1.31.1" }
+}

@@ -1,0 +1,44 @@
+# Automatic deploy of FaceIQ to jd-app, on the self-hosted runner from scripts/03_runner_setup.sh (label "faceiq").
+# Every push to main: test -> build -> upgrade the live app (rolls back by itself if unhealthy).
+name: Deploy to jd-app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-faceiq
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, faceiq]
+    timeout-minutes: 30
+    env:
+      FACEIQ_BASE: /u01/reactJS/faceiq
+      ONNXRUNTIME_NODE_INSTALL: skip
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+
+      - name: Server tests (stop here if any fail - live app is not touched)
+        run: |
+          node -v
+          node -e "require('node:sqlite')" 2>/dev/null || export NODE_OPTIONS=--experimental-sqlite
+          cd server
+          npm ci --no-audit --no-fund
+          npm test
+
+      - name: Build and upgrade the live app (rolls back by itself on failure)
+        run: bash scripts/02_install.sh --upgrade
+
+      - name: Keep the server's Git copy up to date
+        if: success()
+        run: |
+          if [ -d /u01/reactJS/faceiq-src/.git ]; then
+            git -C /u01/reactJS/faceiq-src pull --ff-only || echo "::warning::/u01/reactJS/faceiq-src was not updated (the live app IS deployed)."
+          fi

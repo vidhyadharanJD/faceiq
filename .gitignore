@@ -1,0 +1,11 @@
+node_modules/
+client/dist/
+*.env
+wallet/
+Wallet_*.zip
+logs/
+*.log
+*.key
+*.crt
+*.pem
+.DS_Store

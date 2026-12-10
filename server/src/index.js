@@ -12,6 +12,9 @@ const { HttpError } = require('./util');
 const pool = require('./face/pool');
 const gallery = require('./face/gallery');
 
+let VERSION = 'dev';
+try { VERSION = fs.readFileSync(path.join(__dirname, '..', '..', 'VERSION'), 'utf8').trim(); } catch (e) { /* not installed by 02_install.sh */ }
+
 function createApp() {
   const app = express();
   app.set('trust proxy', 'loopback');           // behind Nginx
@@ -23,7 +26,7 @@ function createApp() {
 
   const api = express.Router();
   api.use(A.loadUser, A.csrf);
-  api.get('/health', (req, res) => res.status(pool.status === 'loading' ? 503 : 200).json({ status: pool.status === 'loading' ? 'starting' : 'ok', app: 'FaceIQ', db: db.driver, engine: pool.status }));
+  api.get('/health', (req, res) => res.status(pool.status === 'loading' ? 503 : 200).json({ status: pool.status === 'loading' ? 'starting' : 'ok', app: 'FaceIQ', version: VERSION, db: db.driver, engine: pool.status }));
   api.use('/auth', require('./routes/auth').router);
   api.use(require('./routes/face'));          // scan is public; create user checks the admin itself
   api.use(A.requireUser);

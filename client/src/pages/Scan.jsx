@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { api } from '../api';
 import Camera from '../components/Camera';
 import { Icon } from '../components/ui';
 
@@ -8,6 +9,8 @@ function say(text) {
 }
 
 export function Home() {
+  const [ver, setVer] = useState('');
+  useEffect(() => { api.get('/health').then((r) => setVer(r.version)).catch(() => {}); }, []);
   return <div className="face-page">
     <Top />
     <div className="face-body">
@@ -18,6 +21,7 @@ export function Home() {
         <Link className="choice" to="/create"><Icon n="plus" /><b>Create user</b><span>Save a new face (admin)</span></Link>
       </div>
     </div>
+    {ver && <footer className="face-foot">FaceIQ version {ver}</footer>}
   </div>;
 }
 

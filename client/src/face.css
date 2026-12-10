@@ -61,3 +61,4 @@
 .pop img{border-radius:12px;display:block;margin-bottom:10px;max-width:100%}
 .side-shade{position:fixed;inset:0;background:rgba(10,20,35,.4);z-index:25}
 .form .btn{justify-content:center}
+.face-foot{text-align:center;padding:14px 20px;color:var(--muted);font-size:13px}

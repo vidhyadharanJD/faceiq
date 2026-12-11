@@ -38,6 +38,7 @@ create or replace package body faceiq_login as
     l_sig  varchar2(200);
     l_now  number := round((cast(sys_extract_utc(systimestamp) as date) - date '1970-01-01') * 86400);
     l_age  number;
+    l_nonce varchar2(40);
   begin
     if c_secret = 'PASTE_SECRET_HERE' or regexp_count(p_token, '\.') <> 4 then return false; end if;
     l_body := part(p_token, 1) || '.' || part(p_token, 2) || '.' || part(p_token, 3) || '.' || part(p_token, 4);
@@ -47,7 +48,8 @@ create or replace package body faceiq_login as
     if l_age > c_max_age or l_age < -60 then return false; end if;                -- too old
     if upper(user_of(p_token)) <> upper(p_username) then return false; end if;
     if apex_util.get_account_locked_status(p_user_name => upper(p_username)) then return false; end if;
-    insert into faceiq_login_used (nonce) values (part(p_token, 4));               -- used before -> error below
+    l_nonce := part(p_token, 4);                                                   -- (part() cannot be used inside SQL)
+    insert into faceiq_login_used (nonce) values (l_nonce);                        -- used before -> error below
     delete from faceiq_login_used where used_at < sysdate - 1;
     return true;
   exception when others then                                                     -- used twice, unknown user, bad pass

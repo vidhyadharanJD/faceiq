@@ -17,7 +17,7 @@ T.users = {                        // people who can sign in to manage FaceIQ (n
   last_login: 'ts', created_at: 'ts|nn', theme: 's:20',
 };
 T.people = {                       // people whose face is saved
-  id: 'id', name: 's:150|nn', person_code: 's:40', photo_enc: 'text',     // photo_enc: encrypted face photo
+  id: 'id', name: 's:150|nn', person_code: 's:40', login_user: 's:100', photo_enc: 'text',     // photo_enc: encrypted face photo
   consent_at: 'ts|nn', created_by: 'fk:users|del=null', created_at: 'ts|nn', last_seen: 'ts',
 };
 T.face_templates = {               // encrypted face numbers, one row per angle

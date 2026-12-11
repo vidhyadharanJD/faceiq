@@ -14,11 +14,11 @@ const toBuf = (v) => Buffer.from(Float32Array.from(v).buffer);
 function fromBuf(b) { const c = Buffer.from(b); return new Float32Array(c.buffer.slice(c.byteOffset, c.byteOffset + c.length)); }
 
 async function reload() {
-  const rows = await db.read((c) => c.query(`SELECT p.id, p.name, p.person_code, t.vec_enc FROM people p JOIN face_templates t ON t.person_id = p.id
+  const rows = await db.read((c) => c.query(`SELECT p.id, p.name, p.person_code, p.login_user, t.vec_enc FROM people p JOIN face_templates t ON t.person_id = p.id
                                              WHERE t.model_name = :m`, { m: MODEL }));
   const next = new Map();
   for (const r of rows) {
-    if (!next.has(r.id)) next.set(r.id, { name: r.name, code: r.person_code, vecs: [] });
+    if (!next.has(r.id)) next.set(r.id, { name: r.name, code: r.person_code, login: r.login_user, vecs: [] });
     next.get(r.id).vecs.push(fromBuf(decrypt(r.vec_enc)));
   }
   people = next;
@@ -29,7 +29,7 @@ function find(vec, min, gap = 0.05) {
   let a = null, b = null;
   for (const [id, p] of people) {
     let s = -1; for (const v of p.vecs) s = Math.max(s, dot(v, vec));
-    const r = { id, name: p.name, code: p.code, score: s };
+    const r = { id, name: p.name, code: p.code, login: p.login, score: s };
     if (!a || s > a.score) { b = a; a = r; } else if (!b || s > b.score) b = r;
   }
   const ok = !!a && a.score >= min && (!b || a.score - b.score >= gap);

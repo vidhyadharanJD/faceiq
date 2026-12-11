@@ -38,11 +38,12 @@ async function person(who, start, f, body) {
   return r;
 }
 const enrol = (name, p) => person('ad', '/enrol/start', { p }, { name, consent: true });
-const scan = (p) => person('x', '/scan/start', { p });
+const scan = (p, body) => person('x', '/scan/start', { p }, body);
 
 test.before(async () => {
   await db.init();
   await db.tx(async (c) => c.insert('users', { name: 'Admin', email: 'a@x.com', password_hash: await A.hashPassword('Welcome@123'), role_code: 'ADMIN', is_active: 1, must_change_pw: 0, created_at: new Date() }));
+  await db.tx((c) => require('../src/util').saveSetting(c, 'turn_check', 1));   // the photo tests below need the head turn
   await G.reload();
   server = createApp().listen(0); base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -124,4 +125,40 @@ test('settings and logs', async () => {
   assert.equal((await call('ad', 'PUT', '/settings', { match_min: 0.55, turn_check: 0 })).data.match_min, 0.55);
   assert.equal((await scan(2)).name, 'Priya');
   const l = (await call('ad', 'GET', '/logs')).data; assert.ok(l.scans.length >= 5); assert.ok(l.activity.some((a) => a.action === 'Person and face data deleted'));
+});
+
+test('one look is enough when the head turn is off', async () => {
+  const s = await call('x', 'POST', '/scan/start'); assert.equal(s.data.total, 1);
+});
+test('APEX login: only allowed addresses', async () => {
+  const back = 'https://pos.example.com/ords/r/ws/pos/login?session=123';
+  assert.equal((await call('x', 'POST', '/scan/start', { back })).status, 400, 'not allowed yet');
+  assert.equal((await call('ad', 'PUT', '/settings', { login_back: 'http://pos.example.com/' })).status, 400);
+  assert.equal((await call('ad', 'PUT', '/settings', { login_back: 'https://pos.example.com/ords/r/ws/pos/' })).status, 200);
+  assert.equal((await call('x', 'POST', '/scan/start', { back: 'https://evil.example.com/ords/r/ws/pos/login' })).status, 400);
+  assert.equal((await call('x', 'POST', '/scan/start', { back: 'https://pos.example.com.evil.com/x' })).status, 400);
+  assert.equal((await call('x', 'POST', '/scan/start', { back, item: 'x; drop' })).status, 400);
+});
+test('APEX login: a face with an APEX username gets a signed one-time pass', async () => {
+  const back = 'https://pos.example.com/ords/r/ws/pos/login?session=123';
+  const priya = (await call('ad', 'GET', '/people')).data.find((x) => x.name === 'Priya');
+  assert.equal((await call('ad', 'PUT', `/people/${priya.id}`, { name: 'Priya', login_user: 'bad name!' })).status, 400);
+  await call('ad', 'PUT', `/people/${priya.id}`, { name: 'Priya', login_user: 'PRIYA.K' });
+  const r = await scan(2, { back, item: 'P9999_FACE' });
+  assert.equal(r.result, 'MATCH');
+  const u = new URL(r.redirect);
+  assert.equal(u.origin + u.pathname, 'https://pos.example.com/ords/r/ws/pos/login'); assert.equal(u.searchParams.get('session'), null);
+  const t = u.searchParams.get('p9999_face').split('.');
+  assert.equal(t[0], 'fiq'); assert.equal(Buffer.from(t[1], 'hex').toString(), 'PRIYA.K');
+  assert.ok(Math.abs(Date.now() / 1000 - Number(t[2])) < 5);
+  const secret = (await call('ad', 'GET', '/settings/login-secret')).data.secret;
+  const sig = require('crypto').createHmac('sha256', secret).update(t.slice(0, 4).join('.')).digest('hex');
+  assert.equal(t[4], sig);
+  assert.equal((await call('x', 'GET', '/settings/login-secret')).status, 401);
+});
+test('APEX login: no pass for unknown faces or faces without an APEX username', async () => {
+  const back = 'https://pos.example.com/ords/r/ws/pos/login';
+  const u = await scan(9, { back }); assert.equal(u.result, 'UNKNOWN'); assert.equal(u.redirect, undefined); assert.equal(u.back, back);
+  await enrol('Ravi', 3);
+  const n = await scan(3, { back }); assert.equal(n.result, 'NO_LOGIN'); assert.equal(n.redirect, undefined);
 });

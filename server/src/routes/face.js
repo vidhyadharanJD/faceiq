@@ -5,7 +5,8 @@ const db = require('../db');
 const pool = require('../face/pool');
 const G = require('../face/gallery');
 const S = require('../face/session');
-const { h, bad, HttpError, str, now, settings, log, encrypt } = require('../util');
+const T = require('../face/token');
+const { h, bad, HttpError, str, now, settings, loginSecret, log, encrypt } = require('../util');
 
 /* at most 60 new sessions a minute from one address */
 const hits = new Map();
@@ -20,17 +21,24 @@ router.post('/scan/start', h(async (req, res) => {
   limit(req);
   const set = await db.read(settings);
   if (!G.size) throw bad('No faces are saved yet. Ask an admin to create a user first.');
-  res.json(begin(S.create('scan', set)));
+  let back = null, item = 'p9999_face';
+  if (req.body.back) {                               // opened from an APEX login page
+    back = T.cleanBack(req.body.back, set.login_back);
+    if (!back) throw bad('This login address is not allowed. An admin must add it in FaceIQ Settings.');
+    if (req.body.item) { if (!T.ITEM.test(req.body.item)) throw bad('Wrong item name.'); item = String(req.body.item); }
+  }
+  res.json(begin(S.create('scan', set, { back, item })));
 }));
 
 router.post('/enrol/start', h(async (req, res) => {
   if (!req.user) throw new HttpError(401, 'Please sign in.');
   limit(req);
-  const name = str(req.body.name, 150), code = str(req.body.code, 40);
+  const name = str(req.body.name, 150), code = str(req.body.code, 40), login = str(req.body.login, 100);
+  if (login && !/^[A-Za-z0-9._@-]+$/.test(login)) throw bad('The APEX username can have letters, numbers and . _ @ - only.');
   if (!name || name.length < 2) throw bad('Please type the person\'s name.');
   if (req.body.consent !== true) throw bad('The person must agree before their face is saved.');
   const set = await db.read(settings);
-  res.json(begin(S.create('enrol', set, { uid: req.user.id, name, code })));
+  res.json(begin(S.create('enrol', set, { uid: req.user.id, name, code, login })));
 }));
 
 router.post('/face/:id/frame', raw, h(async (req, res) => {
@@ -65,8 +73,14 @@ async function finishScan(req, s, out) {
     { p: person ? person.id : null, r: result, m: m ? Math.round(m.score * 100) / 100 : null, l: Math.round(S.realAvg(s) * 100) / 100, s: seconds, ip: str(req.ip, 60), d: str(req.get('user-agent'), 300), at: now() });
     if (person) await c.exec('UPDATE people SET last_seen = :t WHERE id = :id', { t: now(), id: person.id });
   });
+  const extra = s.back ? { back: s.back } : {};
+  if (person && s.back) {
+    if (!person.login) return { done: true, result: 'NO_LOGIN', name: person.name, seconds, ...extra, message: 'Your face is saved, but no APEX username is linked to it. Ask an admin.' };
+    const token = T.make(person.login, await db.tx(loginSecret));
+    return { done: true, result, name: person.name, code: person.code, score: Math.round(m.score * 100) / 100, seconds, redirect: T.redirect(s.back, s.item, token) };
+  }
   if (person) return { done: true, result, name: person.name, code: person.code, score: Math.round(m.score * 100) / 100, seconds };
-  return { done: true, result, seconds, message: out.message || 'This face is not saved yet.' };
+  return { done: true, result, seconds, ...extra, message: out.message || 'This face is not saved yet.' };
 }
 
 async function finishEnrol(req, s, out) {
@@ -75,7 +89,7 @@ async function finishEnrol(req, s, out) {
   if (dup.ok) return { done: true, result: 'DUPLICATE', message: `This face is already saved as "${dup.best.name}".` };
   const thumb = Buffer.from(await pool.thumb(s.photo.buf, s.photo.box));
   const id = await db.tx(async (c) => {
-    const pid = await c.insert('people', { name: s.name, person_code: s.code, photo_enc: encrypt(thumb), consent_at: new Date(s.started), created_by: req.user.id, created_at: now() });
+    const pid = await c.insert('people', { name: s.name, person_code: s.code, login_user: s.login, photo_enc: encrypt(thumb), consent_at: new Date(s.started), created_by: req.user.id, created_at: now() });
     for (const [k, v] of Object.entries(s.got)) {
       await c.insert('face_templates', { person_id: pid, angle: k.replace('2', ''), model_name: G.MODEL, vec_enc: encrypt(G.toBuf(v)), created_at: now() });
     }

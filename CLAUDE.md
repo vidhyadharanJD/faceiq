@@ -32,4 +32,5 @@ cd client && npm run build
 git push origin main             # = deploy
 cd server && DB_DRIVER=sqlite SQLITE_FILE=/tmp/f.db node src/index.js      # try it locally on http://localhost:7020
 ```
-Next ideas (not built): login for POS / DeliverIQ / APEX (OpenID Connect), Apple Face ID passkeys, attendance and reports.
+APEX login: server/src/face/token.js makes a signed one-time pass; apex/faceiq_login.sql checks it in the APEX app. Never send passwords.
+Next ideas (not built): Apple Face ID passkeys, attendance and reports.

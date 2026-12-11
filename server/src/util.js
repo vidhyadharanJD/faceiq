@@ -19,12 +19,13 @@ function str(v, max = 4000) {
 const THEMES = ['prowess', 'dark', 'ocean', 'forest', 'royal'];   // must match client/src/themes.js
 
 /* Settings an admin can change on the Settings page. [default, min, max] */
-const SETTINGS = { match_min: [0.5, 0.35, 0.8], real_min: [1.5, -2, 8], turn_check: [1, 0, 1] };
+const SETTINGS = { match_min: [0.5, 0.35, 0.8], real_min: [1.5, -2, 8], turn_check: [0, 0, 1] };   // turn_check 0 = one look, no head turn (faster)
 async function settings(c) {
-  const out = { company_theme: 'prowess' };
+  const out = { company_theme: 'prowess', login_back: '' };
   for (const [k, d] of Object.entries(SETTINGS)) out[k] = d[0];
   for (const r of await c.query('SELECT setting_key, setting_value FROM app_settings')) {
     if (SETTINGS[r.setting_key]) out[r.setting_key] = Number(r.setting_value);
+    else if (r.setting_key === 'login_back') out.login_back = r.setting_value || '';
     else if (r.setting_key === 'company_theme' && THEMES.includes(r.setting_value)) out.company_theme = r.setting_value;
   }
   return out;
@@ -32,6 +33,15 @@ async function settings(c) {
 async function saveSetting(c, k, v) {
   const r = await c.exec('UPDATE app_settings SET setting_value = :v WHERE setting_key = :k', { k, v: String(v) });
   if (!r.rowsAffected) await c.exec('INSERT INTO app_settings (setting_key, setting_value) VALUES (:k, :v)', { k, v: String(v) });
+}
+
+/* Secret shared with the APEX app to sign one-time login passes. Made on first use. */
+async function loginSecret(c) {
+  const r = await c.one("SELECT setting_value FROM app_settings WHERE setting_key = 'login_secret'");
+  if (r && r.setting_value) return r.setting_value;
+  const s = crypto.randomBytes(24).toString('hex');
+  await saveSetting(c, 'login_secret', s);
+  return s;
 }
 
 async function log(c, user, entityType, entityId, action, details) {
@@ -53,4 +63,4 @@ function decrypt(text) {
   return Buffer.concat([d.update(b.subarray(28)), d.final()]);
 }
 
-module.exports = { HttpError, bad, forbidden, notFound, h, now, str, THEMES, SETTINGS, settings, saveSetting, log, encrypt, decrypt };
+module.exports = { HttpError, bad, forbidden, notFound, h, now, str, THEMES, SETTINGS, settings, saveSetting, loginSecret, log, encrypt, decrypt };

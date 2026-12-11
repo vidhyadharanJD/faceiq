@@ -138,6 +138,8 @@ test('APEX login: only allowed addresses', async () => {
   assert.equal((await call('x', 'POST', '/scan/start', { back: 'https://evil.example.com/ords/r/ws/pos/login' })).status, 400);
   assert.equal((await call('x', 'POST', '/scan/start', { back: 'https://pos.example.com.evil.com/x' })).status, 400);
   assert.equal((await call('x', 'POST', '/scan/start', { back, item: 'x; drop' })).status, 400);
+  assert.equal((await call('x', 'POST', '/scan/start', { back: encodeURIComponent(back) })).status, 200, 'encoded twice is fine');
+  assert.match((await call('x', 'POST', '/scan/start', { back: 'https://other.example.com/x' })).data.error, /received: https:\/\/other\.example\.com\/x/);
 });
 test('APEX login: a face with an APEX username gets a signed one-time pass', async () => {
   const back = 'https://pos.example.com/ords/r/ws/pos/login?session=123';

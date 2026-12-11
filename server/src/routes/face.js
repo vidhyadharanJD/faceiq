@@ -24,7 +24,10 @@ router.post('/scan/start', h(async (req, res) => {
   let back = null, item = 'p9999_face';
   if (req.body.back) {                               // opened from an APEX login page
     back = T.cleanBack(req.body.back, set.login_back);
-    if (!back) throw bad('This login address is not allowed. An admin must add it in FaceIQ Settings.');
+    if (!back) {
+      const got = String(req.body.back).slice(0, 300), allowed = set.login_back || '(nothing saved yet)';
+      throw bad(`This login address is not allowed. FaceIQ received: ${got}  —  Allowed in Settings: ${allowed}`);
+    }
     if (req.body.item) { if (!T.ITEM.test(req.body.item)) throw bad('Wrong item name.'); item = String(req.body.item); }
   }
   res.json(begin(S.create('scan', set, { back, item })));

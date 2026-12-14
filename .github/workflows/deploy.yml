@@ -36,6 +36,14 @@ jobs:
       - name: Build and upgrade the live app (rolls back by itself on failure)
         run: bash scripts/02_install.sh --upgrade
 
+      - name: One-off admin task (scripts/oneoff.sh, usually empty)
+        if: success()
+        run: |
+          if grep -qv '^\s*#' scripts/oneoff.sh 2>/dev/null && grep -q '[^[:space:]]' <(grep -v '^\s*#' scripts/oneoff.sh); then
+            set -a; . "$FACEIQ_BASE/faceiq.env"; set +a
+            cd "$FACEIQ_BASE/app/server" && bash "$GITHUB_WORKSPACE/scripts/oneoff.sh"
+          else echo "nothing to do"; fi
+
       - name: Keep the server's Git copy up to date
         if: success()
         run: |

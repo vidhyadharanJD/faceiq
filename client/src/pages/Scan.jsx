@@ -17,7 +17,7 @@ export function Home() {
       <h1 className="face-title">Face<em>IQ</em></h1>
       <p className="muted">Your face is your name.</p>
       <div className="choices">
-        <Link className="choice main" to="/scan"><Icon n="face" /><b>Scan my face</b><span>Find out who you are</span></Link>
+        <Link className="choice choice-main" to="/scan"><Icon n="face" /><b>Scan my face</b><span>Find out who you are</span></Link>
         <Link className="choice" to="/create"><Icon n="plus" /><b>Create user</b><span>Save a new face (admin)</span></Link>
       </div>
     </div>

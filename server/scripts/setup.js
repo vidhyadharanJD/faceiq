@@ -125,6 +125,19 @@ async function resetPassword(email) {
   console.log(n ? `Temporary password for ${email}: ${t}` : 'No such user');
 }
 
+/* Set a login's password from a bcrypt hash made elsewhere (the password itself never reaches the server or Git).
+   The person must choose a new password at the next sign-in. Creates the ADMIN login if it does not exist. */
+async function setPasswordHash(email, hash, name) {
+  if (!email || !/^\$2[aby]\$\d\d\$.{53}$/.test(hash || '')) throw new Error('usage: set-password-hash email bcrypt-hash ["Name"]');
+  const e = String(email).toLowerCase();
+  await db.tx(async (c) => {
+    const n = (await c.exec('UPDATE users SET password_hash = :h, must_change_pw = 1, is_active = 1 WHERE email = :e', { h: hash, e })).rowsAffected;
+    if (n) { console.log(`Password reset for ${e} (must change it at next sign-in)`); return; }
+    await c.insert('users', { name: name || e.split('@')[0], email: e, password_hash: hash, role_code: 'ADMIN', is_active: 1, must_change_pw: 1, created_at: new Date() });
+    console.log(`Created ADMIN ${e} (must change the password at first sign-in)`);
+  });
+}
+
 (async () => {
   const [cmd, a, b] = process.argv.slice(2);
   if (cmd === 'create-user') {
@@ -137,6 +150,7 @@ async function resetPassword(email) {
     else if (cmd === 'create-admin') await createAdmin(a, b);
     else if (cmd === 'users') console.log((await db.read((c) => c.one('SELECT COUNT(*) AS n FROM users'))).n);
     else if (cmd === 'reset-password') await resetPassword(a);
+    else if (cmd === 'set-password-hash') await setPasswordHash(a, b, process.argv[5]);
     else if (cmd === 'ddl') await ddl();
     else console.log('commands: check | ddl | create-admin "Name" email | reset-password email | users');
   } catch (e) { console.error('ERROR:', e.message); process.exitCode = 1; }

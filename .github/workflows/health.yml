@@ -1,0 +1,23 @@
+# Read-only health check of the live FaceIQ on jd-app. Runs on a push to the health-check branch. Changes nothing.
+name: Health check
+on:
+  push:
+    branches: [health-check]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: [self-hosted, faceiq]
+    timeout-minutes: 5
+    steps:
+      - name: Check FaceIQ
+        run: |
+          echo "Server time: $(date '+%F %T %Z')   up $(uptime -p)"
+          echo "Version: $(cat /u01/reactJS/faceiq/app/VERSION 2>/dev/null)"
+          echo -n "App  :7020  "; curl -s -m 5 http://127.0.0.1:7020/api/health || echo "NOT RESPONDING"; echo
+          echo -n "Nginx:8086  "; curl -sk -m 5 https://127.0.0.1:8086/api/health || echo "NOT RESPONDING"; echo
+          pm2 jlist 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const p of JSON.parse(s||"[]"))console.log(`pm2 ${p.name.padEnd(18)} ${p.pm2_env.status.padEnd(8)} restarts=${p.pm2_env.restart_time} up_since=${new Date(p.pm2_env.pm_uptime).toISOString()} mem=${Math.round((p.monit||{}).memory/1048576)}MB`)})'
+          free -m | awk '/Mem:/{print "Memory: "$7" MB available of "$2}'
+          df -Ph /u01 | awk 'NR==2{print "Disk /u01: "$4" free"}'
+          sudo -n ss -ltn 2>/dev/null | grep -E ':(7020|8086) ' || ss -ltn | grep -E ':(7020|8086) '
